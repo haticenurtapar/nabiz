@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nabız Canlı – Grup 22</title>
+<meta name="description" content="BLM3007 Grup-22 IoT nabız izleme sisteminin canlı mobil ekranı. ThingSpeak'teki son nabız değerine göre atan kalp, renk kodlu durum ve dinlenme/efor karşılaştırması.">
+<meta name="theme-color" content="#0E7C66">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Nabız">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --normal:#0E7C66; --yuksek:#C62828; --dusuk:#1E5AA8; --bekle:#3A4250;
+  --zemin:var(--normal); --ink:#fff; --soluk:rgba(255,255,255,.72); --cizgi:rgba(255,255,255,.22);
+  --kart:rgba(0,0,0,.16);
+}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--zemin);color:var(--ink);font:16px/1.5 Outfit,system-ui,-apple-system,"Segoe UI",sans-serif;
+  transition:background-color 1.2s ease;-webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;border-radius:14px;border:0;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.uygulama{min-height:100%;display:flex;flex-direction:column;max-width:560px;margin:0 auto;
+  padding:calc(env(safe-area-inset-top) + 10px) 18px calc(env(safe-area-inset-bottom) + 88px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:6px 0 4px}
+header h1{font-size:18px;font-weight:600;margin:0;flex:1;line-height:1.2}
+header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
+.ikon-buton{width:44px;height:44px;background:var(--kart);display:grid;place-items:center;font-size:20px}
+.demo{display:none;margin:6px 0 0;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.22);font-size:13px}
+.demo.acik{display:block}
+.kurulum{display:none;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fff;color:#1b1b1b;font-size:14px;align-items:center;gap:10px}
+.kurulum.acik{display:flex}
+.kurulum p{margin:0;flex:1}
+.kurulum button{min-height:36px;padding:0 12px;background:var(--zemin);color:#fff;font-weight:600}
+</style>
+<div class="uygulama">
+<header>
+  <h1>Nabız Canlı<small>BLM3007 Grup-22 • IoT nabız izleme</small></h1>
+  <button class="ikon-buton" id="ayarAc" aria-label="Ayarlar">⚙</button>
+</header>
+<p class="demo" id="demoNot">Demo verisi gösteriliyor. Gerçek ölçümler için ⚙ Ayarlar'dan ThingSpeak kanal numarasını girin.</p>
+<div class="kurulum" id="kurulum"><p id="kurulumMetin"></p><button id="kurulumBtn" hidden>Yükle</button><button id="kurulumKapat" aria-label="Kapat">✕</button></div>
+
+<!-- ============ CANLI ============ -->
+<style>
+.gorunum{display:none;flex:1;flex-direction:column}
+.gorunum.acik{display:flex}
+.kalp-alan{position:relative;display:grid;place-items:center;margin:18px auto 4px;width:min(72vw,300px);aspect-ratio:1}
+.halka{position:absolute;inset:8%;border-radius:50%;border:2px solid rgba(255,255,255,.35);opacity:0}
+.kalp{width:78%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.28));transform-origin:50% 55%}
+.atiyor .kalp{animation:at var(--sure,1s) ease-in-out infinite}
+.atiyor .halka{animation:halka var(--sure,1s) ease-out infinite}
+@keyframes at{0%{transform:scale(1)}12%{transform:scale(1.16)}22%{transform:scale(1.02)}32%{transform:scale(1.10)}48%,100%{transform:scale(1)}}
+@keyframes halka{0%{transform:scale(.82);opacity:.7}70%,100%{transform:scale(1.18);opacity:0}}
+.bekliyor .kalp{opacity:.55}
+.deger{text-align:center;margin-top:6px}
+.bpm{font-size:clamp(64px,22vw,104px);font-weight:700;line-height:1;letter-spacing:-.02em}
+.bpm small{font-size:22px;font-weight:600;margin-left:6px;letter-spacing:0}
+.durum{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;font-size:18px}
+.zaman{margin:8px 0 0;color:var(--soluk);font-size:14px}
+.sayac{margin-top:22px}
+.sayac-ust{display:flex;justify-content:space-between;font-size:13px;color:var(--soluk);margin-bottom:6px}
+.cubuk{height:8px;border-radius:99px;background:var(--cizgi);overflow:hidden}
+.cubuk i{display:block;height:100%;width:100%;background:#fff;border-radius:99px;transform-origin:left}
+.grafik{margin-top:18px;padding:12px 14px;border-radius:18px;background:var(--kart)}
+.grafik-ust{display:flex;justify-content:space-between;font-size:13px;color:var(--soluk)}
+#cizgi{display:block;width:100%;height:84px;margin-top:6px}
+.aralik{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;font-size:13px;text-align:center}
+.aralik div{padding:8px 4px;border-radius:12px;background:rgba(0,0,0,.14)}
+.aralik b{display:block;font-size:15px}
+.aralik .secili{background:#fff;color:#1b1b1b}
+.not{margin:16px 0 0;font-size:12.5px;color:var(--soluk);text-align:center}
+</style>
+<section class="gorunum acik" id="canli" aria-label="Canlı nabız">
+  <div class="kalp-alan bekliyor" id="kalpAlan">
+    <span class="halka"></span>
+    <svg class="kalp" viewBox="0 0 100 92" aria-hidden="true">
+      <path fill="#fff" d="M50 90C46 86 7 60 3 34 0 15 12 2 27 2c10 0 18 6 23 14C55 8 63 2 73 2c15 0 27 13 24 32-4 26-43 52-47 56z"/>
+      <path fill="none" stroke="var(--zemin)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" d="M18 42h17l6-12 9 26 7-18 4 4h21" style="transition:stroke 1.2s"/>
+    </svg>
+  </div>
+  <div class="deger">
+    <div class="bpm" aria-live="polite"><span id="bpm">--</span><small>BPM</small></div>
+    <span class="durum" id="durum">Bağlanıyor…</span>
+    <p class="zaman" id="zaman">&nbsp;</p>
+  </div>
+  <div class="sayac">
+    <div class="sayac-ust"><span>Sonraki güncelleme</span><span id="sayacSn">20 sn</span></div>
+    <div class="cubuk"><i id="cubuk"></i></div>
+  </div>
+  <div class="grafik">
+    <div class="grafik-ust"><span>Son ölçümler</span><span id="grafikAralik"></span></div>
+    <svg id="cizgi" aria-label="Son nabız ölçümlerinin çizgi grafiği"></svg>
+  </div>
+  <div class="aralik" id="aralik">
+    <div data-d="dusuk"><b>&lt; 50</b>Düşük</div>
+    <div data-d="normal"><b>50–120</b>Normal</div>
+    <div data-d="yuksek"><b>&gt; 120</b>Yüksek</div>
+  </div>
+  <p class="not">Kalp, buluta ulaşan son nabız değerinin hızında atar. Cihaz yaklaşık 20 saniyede bir veri gönderir. Eğitim amaçlı prototiptir, tıbbi cihaz değildir.</p>
+</section>
+
+<!-- ============ EFOR TESTI ============ -->
+<style>
+.efor h2{font-size:26px;line-height:1.1;margin:18px 0 6px}
+.efor>p{margin:0 0 14px;color:var(--soluk)}
+.adim{padding:14px 16px;border-radius:18px;background:var(--kart);margin-bottom:12px}
+.adim h3{margin:0 0 4px;font-size:17px;display:flex;gap:10px;align-items:center}
+.adim h3 span{width:28px;height:28px;border-radius:50%;background:#fff;color:#1b1b1b;display:grid;place-items:center;font-size:15px;flex:none}
+.adim p{margin:0 0 10px;color:var(--soluk);font-size:14.5px}
+.adim.pasif{opacity:.5}
+.ana{width:100%;background:#fff;color:#1b1b1b;font-weight:600;font-size:17px}
+.ana:disabled{opacity:.45;cursor:not-allowed}
+.ikincil{width:100%;background:rgba(255,255,255,.16);font-weight:600}
+.kayit{font-weight:700;font-size:22px}
+.sonuc{display:none}
+.sonuc.acik{display:block}
+.bar{display:grid;grid-template-columns:84px minmax(0,1fr) 56px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.bar div{height:22px;border-radius:8px;background:rgba(255,255,255,.18);overflow:hidden}
+.bar i{display:block;height:100%;background:#fff;border-radius:8px;transition:width .8s ease}
+.bar b{text-align:right}
+.fark{font-size:40px;font-weight:700;line-height:1.05;margin:10px 0 2px}
+.etiket{display:block;font-size:14px;color:var(--soluk);margin:12px 0 4px}
+.giris{width:100%;min-height:46px;border-radius:12px;border:2px solid rgba(255,255,255,.35);background:rgba(0,0,0,.12);padding:0 12px;font-size:16px}
+.butonlar{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.gecmis{list-style:none;margin:0;padding:0;font-size:14px}
+.gecmis li{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--cizgi)}
+.gecmis li:first-child{border-top:0}
+</style>
+<section class="gorunum efor" id="efor" aria-label="Dinlenme ve efor karşılaştırması">
+  <h2>Dinlenme ve efor</h2>
+  <p>Önce sakin otururken, sonra kısa bir hareketten hemen sonra nabzını kaydet; ne kadar değiştiğini gör.</p>
+
+  <div class="adim" id="adim1">
+    <h3><span>1</span>Dinlenme nabzı</h3>
+    <p>Parmağını sensöre koy, 20–30 saniye sakin otur. Değer ekranda oturunca kaydet.</p>
+    <p class="kayit" id="dinlenmeDeger">Canlı: -- BPM</p>
+    <button class="ana" id="dinlenmeKaydet" disabled>Dinlenme nabzımı kaydet</button>
+  </div>
+
+  <div class="adim pasif" id="adim2">
+    <h3><span>2</span>Efor nabzı</h3>
+    <p>30 saniye yerinde koş ya da 15 kez çömel-kalk. Sonra hemen parmağını sensöre koy ve yeni ölçümü bekle.</p>
+    <p class="kayit" id="eforDurum">Önce 1. adımı tamamla</p>
+    <button class="ana" id="eforKaydet" disabled>Efor nabzımı kaydet</button>
+  </div>
+
+  <div class="adim sonuc" id="sonuc">
+    <h3><span>✓</span>Sonuç</h3>
+    <div class="bar"><span>Dinlenme</span><div><i id="barD"></i></div><b id="sonD"></b></div>
+    <div class="bar"><span>Efor</span><div><i id="barE"></i></div><b id="sonE"></b></div>
+    <div class="fark" id="fark"></div>
+    <p id="farkYuzde"></p>
+    <label class="etiket" for="isim">Kartta görünecek ad (isteğe bağlı)</label>
+    <input class="giris" id="isim" maxlength="24" autocomplete="off" placeholder="ör. Ziyaretçi">
+    <div class="butonlar">
+      <button class="ana" id="kartYap">Kartı oluştur</button>
+      <button class="ikincil" id="yeniTest">Yeni test</button>
+    </div>
+  </div>
+
+  <div class="adim">
+    <h3>Bu telefondaki son testler</h3>
+    <ul class="gecmis" id="gecmis"></ul>
+    <p style="margin:10px 0 0;font-size:12.5px">Test sonuçları yalnızca bu telefonun tarayıcısında saklanır, buluta gönderilmez.</p>
+    <button class="ikincil" id="gecmisSil" style="margin-top:8px">Geçmişi sil</button>
+  </div>
+</section>
+
+<!-- ============ QR ============ -->
+<style>
+.qr h2{font-size:26px;line-height:1.1;margin:18px 0 6px}
+.qr>p{margin:0 0 14px;color:var(--soluk)}
+.qr-kutu{background:#fff;color:#1b1b1b;border-radius:24px;padding:22px;text-align:center}
+#qrAlan{display:grid;place-items:center;min-height:240px}
+#qrAlan img,#qrAlan canvas{width:min(70vw,280px)!important;height:auto!important;image-rendering:pixelated}
+.qr-kutu b{display:block;font-size:20px;margin-top:12px}
+.qr-kutu code{display:block;font-size:13px;color:#555;margin-top:6px;overflow-wrap:anywhere}
+</style>
+<section class="gorunum qr" id="qr" aria-label="QR kod">
+  <h2>Okut, canlı izle</h2>
+  <p>Bu QR kodu posterine koy. Okutan herkes bu sayfayı kendi telefonunda açar.</p>
+  <div class="qr-kutu">
+    <div id="qrAlan" aria-label="Bu sayfanın QR kodu">QR yükleniyor…</div>
+    <b>Nabzımı canlı izle</b>
+    <code id="qrAdres"></code>
+  </div>
+  <div class="butonlar">
+    <button class="ana" id="qrIndir">QR'ı indir (PNG)</button>
+    <button class="ikincil" id="adresKopyala">Adresi kopyala</button>
+  </div>
+  <p class="not" style="text-align:left">iPhone'da uygulama gibi kullanmak için: Safari'de Paylaş düğmesine dokunun, ardından "Ana Ekrana Ekle"yi seçin. Android'de Chrome menüsünden "Uygulamayı yükle"yi seçin.</p>
+</section>
+</div>
+
+<!-- ============ ALT MENU ============ -->
+<style>
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:6px;
+  padding:8px 12px calc(env(safe-area-inset-bottom) + 8px);background:rgba(0,0,0,.28);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+nav a{flex:1;max-width:180px;min-height:48px;display:grid;place-items:center;border-radius:14px;color:#fff;text-decoration:none;font-weight:600;font-size:15px}
+nav a[aria-current=page]{background:#fff;color:#1b1b1b}
+</style>
+<nav aria-label="Bölümler">
+  <a href="#canli" aria-current="page">Canlı</a>
+  <a href="#efor">Efor testi</a>
+  <a href="#qr">QR kod</a>
+</nav>
+
+<!-- ============ PENCERELER ============ -->
+<style>
+.perde{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:flex-end;justify-content:center;z-index:10}
+.perde.acik{display:flex}
+.pencere{background:#fff;color:#1b1b1b;width:100%;max-width:560px;border-radius:24px 24px 0 0;padding:20px 18px calc(env(safe-area-inset-bottom) + 18px);max-height:92vh;overflow:auto}
+.pencere h2{margin:0 0 8px;font-size:22px}
+.pencere p{margin:0 0 10px;color:#555;font-size:14px}
+.pencere label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+.pencere input{width:100%;min-height:46px;border-radius:12px;border:2px solid #d5d5d5;padding:0 12px;font-size:16px;color:#1b1b1b;background:#fff}
+.pencere .ana{background:#1b1b1b;color:#fff}
+.pencere .ikincil{background:#eee;color:#1b1b1b}
+.pencere img{width:100%;border-radius:16px;display:block;margin:8px 0}
+.hata{color:#C62828!important;font-weight:600}
+</style>
+<div class="perde" id="ayarPerde" role="dialog" aria-modal="true" aria-labelledby="ayarBaslik">
+  <form class="pencere" id="ayarForm">
+    <h2 id="ayarBaslik">ThingSpeak ayarları</h2>
+    <p>Kanal numarası, ThingSpeak'te kanal sayfanızın üstünde "Channel ID" olarak yazar. Kanal herkese açık değilse Read API Key de gerekir. Write API Key'i buraya yazmayın.</p>
+    <label for="kanalNo">Channel ID</label>
+    <input id="kanalNo" inputmode="numeric" autocomplete="off" placeholder="ör. 2791234">
+    <label for="okumaKey">Read API Key (kanal herkese açıksa boş bırakın)</label>
+    <input id="okumaKey" autocomplete="off" placeholder="16 karakter">
+    <p class="hata" id="ayarHata" hidden></p>
+    <div class="butonlar">
+      <button class="ana" type="submit">Kaydet</button>
+      <button class="ikincil" type="button" id="demoyaGec">Demo modu</button>
+    </div>
+    <button class="ikincil" type="button" id="ayarKapat" style="width:100%;margin-top:10px">Kapat</button>
+  </form>
+</div>
+
+<div class="perde" id="kartPerde" role="dialog" aria-modal="true" aria-labelledby="kartBaslik">
+  <div class="pencere">
+    <h2 id="kartBaslik">Nabız kartın hazır</h2>
+    <img id="kartResim" alt="Dinlenme ve efor nabzını gösteren paylaşım kartı">
+    <p>iPhone'da resme uzun basıp "Fotoğraflara Kaydet"i seçebilirsin.</p>
+    <div class="butonlar">
+      <button class="ana" id="kartIndir">İndir</button>
+      <button class="ikincil" id="kartKapat">Kapat</button>
+    </div>
+  </div>
+</div>
+
+<script>
+{
+// =====================================================================
+//  AYARLAR: kanal numarasini buraya yazarsaniz herkes icin varsayilan olur.
+//  (Sayfa adresine ?kanal=1234567 eklemek veya Ayarlar penceresi de kullanilabilir.)
+// =====================================================================
+const CONFIG = {
+  kanal: "3624460",          // ThingSpeak Channel ID, or. "2791234"
+  okumaAnahtari: "",  // Read API Key (kanal herkese aciksa bos)
+  yenilemeSn: 20,     // sayfanin buluttan veri cekme araligi
+  dusuk: 50,          // bunun altinda: DUSUK
+  yuksek: 120,        // bunun ustunde: YUKSEK
+  eskiSn: 90          // son olcum bundan eskiyse "olcum bekleniyor"
+};
+
+const $ = id => document.getElementById(id);
+const oku = (k, v) => { try { const x = localStorage.getItem(k); return x === null ? v : JSON.parse(x); } catch { return v; } };
+const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+// ---- ayarlarin kaynagi: adres > bu telefon > CONFIG ----
+const adres = new URLSearchParams(location.search);
+let kanal = adres.get("kanal") || oku("nabiz.kanal", "") || CONFIG.kanal;
+let anahtar = adres.get("key") || oku("nabiz.key", "") || CONFIG.okumaAnahtari;
+let demo = !kanal;
+
+const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", bekle: "#3A4250" };
+const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", bekle: "Ölçüm bekleniyor", hata: "Bağlantı yok" };
+
+let olcumler = [];      // {t: Date, bpm: Number, id: Number}
+let son = null;         // en son olcum
+let sonrakiCekim = 0;
+
+// ---------------------------------------------------------------- veri
+async function veriCek() {
+  if (demo) return demoVeri();
+  const url = `https://api.thingspeak.com/channels/${encodeURIComponent(kanal)}/feeds.json?results=20` +
+              (anahtar ? `&api_key=${encodeURIComponent(anahtar)}` : "");
+  let json;
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    json = await r.json();
+  } catch (e) {
+    json = await jsonp(url);    // bazi aglarda fetch engellenirse yedek yol
+  }
+  if (!json || json === -1 || !Array.isArray(json.feeds)) throw new Error("veri yok");
+  return json.feeds
+    .map(f => ({ t: new Date(f.created_at), bpm: parseFloat(f.field1), id: f.entry_id }))
+    .filter(f => Number.isFinite(f.bpm) && f.bpm > 0);
+}
+
+function jsonp(url) {
+  return new Promise((ok, red) => {
+    const ad = "tsCb" + Date.now();
+    const s = document.createElement("script");
+    const bitir = () => { delete window[ad]; s.remove(); };
+    window[ad] = d => { bitir(); ok(d); };
+    s.onerror = () => { bitir(); red(new Error("jsonp")); };
+    s.src = url + "&callback=" + ad;
+    document.head.appendChild(s);
+    setTimeout(() => { if (window[ad]) { bitir(); red(new Error("zaman asimi")); } }, 8000);
+  });
+}
+
+// Demo: gercekci gorunen, yavasca degisen sahte veri (efor testinde yukselir)
+let demoBpm = 72, demoId = 100, demoHedef = 72;
+function demoVeri() {
+  const simdi = Date.now();
+  if (!olcumler.length) {
+    for (let i = 19; i >= 0; i--) olcumler.push({ t: new Date(simdi - i * 20000), bpm: Math.round(70 + Math.sin(i / 3) * 3 + Math.random() * 2), id: demoId++ });
+    return olcumler.slice();
+  }
+  demoBpm += (demoHedef - demoBpm) * 0.45 + (Math.random() - 0.5) * 3;
+  const yeni = olcumler.slice(-19);
+  yeni.push({ t: new Date(simdi), bpm: Math.round(demoBpm), id: demoId++ });
+  return yeni;
+}
+
+async function guncelle() {
+  try {
+    olcumler = await veriCek();
+    son = olcumler[olcumler.length - 1] || null;
+    ciz(durumBul());
+  } catch (e) {
+    ciz("hata");
+  }
+  sonrakiCekim = Date.now() + CONFIG.yenilemeSn * 1000;
+  eforGuncelle();
+}
+
+function durumBul() {
+  if (!son || Date.now() - son.t > CONFIG.eskiSn * 1000) return "bekle";
+  if (son.bpm < CONFIG.dusuk) return "dusuk";
+  if (son.bpm > CONFIG.yuksek) return "yuksek";
+  return "normal";
+}
+const tazeMi = () => son && Date.now() - son.t <= CONFIG.eskiSn * 1000;
+
+// ---------------------------------------------------------------- ekran
+function ciz(d) {
+  const renk = RENK[d] || RENK.bekle;
+  document.documentElement.style.setProperty("--zemin", renk);
+  document.querySelector('meta[name="theme-color"]').setAttribute("content", renk);
+
+  const alan = $("kalpAlan");
+  const atsin = d === "normal" || d === "yuksek" || d === "dusuk";
+  alan.classList.toggle("atiyor", atsin);
+  alan.classList.toggle("bekliyor", !atsin);
+  if (atsin) alan.style.setProperty("--sure", (60 / Math.max(30, Math.min(220, son.bpm))).toFixed(3) + "s");
+
+  $("bpm").textContent = son && d !== "hata" ? Math.round(son.bpm) : "--";
+  $("durum").textContent = ETIKET[d];
+  for (const k of document.querySelectorAll("#aralik div")) k.classList.toggle("secili", k.dataset.d === d);
+  zamanYaz();
+  grafik();
+}
+
+function zamanYaz() {
+  if (!son) { $("zaman").textContent = demo ? "" : "Kanalda henüz ölçüm yok"; return; }
+  const sn = Math.max(0, Math.round((Date.now() - son.t) / 1000));
+  const metin = sn < 60 ? `${sn} sn önce` : sn < 3600 ? `${Math.round(sn / 60)} dk önce` : son.t.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  $("zaman").textContent = "Son ölçüm: " + metin + (tazeMi() ? "" : " • parmağınızı sensöre koyun");
+}
+
+const svg = $("cizgi");
+function grafik() {
+  const w = svg.clientWidth || 300, h = 84, p = 6;
+  const v = olcumler.slice(-20).map(o => o.bpm);
+  if (v.length < 2) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
+  const enK = Math.min(...v), enB = Math.max(...v);
+  const alt = Math.min(enK - 5, CONFIG.dusuk), ust = Math.max(enB + 5, 90);
+  const x = i => p + i * (w - 2 * p) / (v.length - 1);
+  const y = b => h - p - (b - alt) * (h - 2 * p) / (ust - alt);
+  const yol = v.map((b, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(b).toFixed(1)}`).join("");
+  svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  svg.innerHTML =
+    `<path d="${yol}L${x(v.length - 1)},${h}L${x(0)},${h}Z" fill="rgba(255,255,255,.14)"/>` +
+    `<path d="${yol}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<circle cx="${x(v.length - 1)}" cy="${y(v[v.length - 1])}" r="4.5" fill="#fff"/>`;
+  $("grafikAralik").textContent = `${Math.round(enK)}–${Math.round(enB)} BPM`;
+}
+const izleyici = new ResizeObserver(grafik);
+izleyici.observe(svg);
+
+// geri sayim cubugu ve "x sn once" her 250 ms
+function sayac() {
+  const kalan = Math.max(0, sonrakiCekim - Date.now());
+  $("cubuk").style.transform = `scaleX(${kalan / (CONFIG.yenilemeSn * 1000)})`;
+  $("sayacSn").textContent = Math.ceil(kalan / 1000) + " sn";
+  if (kalan === 0 && sonrakiCekim) { sonrakiCekim = 0; guncelle(); }
+}
+setInterval(sayac, 250);
+setInterval(zamanYaz, 1000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) guncelle(); });
+
+// ---------------------------------------------------------------- sekmeler
+function sekme() {
+  const ad = ["canli", "efor", "qr"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "canli";
+  for (const s of document.querySelectorAll(".gorunum")) s.classList.toggle("acik", s.id === ad);
+  for (const a of document.querySelectorAll("nav a")) {
+    if (a.getAttribute("href") === "#" + ad) a.setAttribute("aria-current", "page");
+    else a.removeAttribute("aria-current");
+  }
+  if (ad === "qr") qrGoster();
+  if (ad === "canli") grafik();
+  window.scrollTo(0, 0);
+}
+addEventListener("hashchange", sekme);
+
+// ---------------------------------------------------------------- efor testi
+let test = oku("nabiz.test", null);   // {dinlenme, dinlenmeId, efor}
+function eforGuncelle() {
+  const canli = tazeMi() ? Math.round(son.bpm) : null;
+  const adim2 = $("adim2");
+  if (!test) {
+    $("dinlenmeDeger").textContent = `Canlı: ${canli ?? "--"} BPM`;
+    $("dinlenmeKaydet").disabled = !canli;
+    adim2.classList.add("pasif");
+    $("eforDurum").textContent = "Önce 1. adımı tamamla";
+    $("eforKaydet").disabled = true;
+    $("sonuc").classList.remove("acik");
+    return;
+  }
+  $("dinlenmeDeger").textContent = `Kaydedildi: ${test.dinlenme} BPM`;
+  $("dinlenmeKaydet").disabled = true;
+  if (test.efor) { sonucGoster(); return; }
+  adim2.classList.remove("pasif");
+  const yeniVar = canli && son.id > test.dinlenmeId;
+  $("eforDurum").textContent = yeniVar ? `Canlı: ${canli} BPM` : "Yeni ölçüm bekleniyor… (bulut ~20 sn'de bir güncellenir)";
+  $("eforKaydet").disabled = !yeniVar;
+}
+
+$("dinlenmeKaydet").addEventListener("click", () => {
+  if (!tazeMi()) return;
+  test = { dinlenme: Math.round(son.bpm), dinlenmeId: son.id, efor: null, t: Date.now() };
+  yaz("nabiz.test", test);
+  if (demo) demoHedef = 104;             // demoda efor sonrasi nabzi yukselt
+  eforGuncelle();
+  $("adim2").scrollIntoView({ behavior: "smooth", block: "center" });
+});
+
+$("eforKaydet").addEventListener("click", () => {
+  if (!test || !tazeMi()) return;
+  test.efor = Math.round(son.bpm);
+  yaz("nabiz.test", test);
+  const g = oku("nabiz.gecmis", []);
+  g.unshift({ d: test.dinlenme, e: test.efor, t: Date.now() });
+  yaz("nabiz.gecmis", g.slice(0, 5));
+  if (demo) demoHedef = 72;
+  gecmisCiz();
+  eforGuncelle();
+  $("sonuc").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
+function sonucGoster() {
+  $("adim2").classList.add("pasif");
+  $("eforDurum").textContent = `Kaydedildi: ${test.efor} BPM`;
+  $("eforKaydet").disabled = true;
+  $("sonuc").classList.add("acik");
+  const olcek = b => Math.min(100, b / 180 * 100) + "%";
+  $("barD").style.width = olcek(test.dinlenme); $("sonD").textContent = test.dinlenme;
+  $("barE").style.width = olcek(test.efor);     $("sonE").textContent = test.efor;
+  const fark = test.efor - test.dinlenme;
+  $("fark").textContent = (fark >= 0 ? "+" : "") + fark + " BPM";
+  $("farkYuzde").textContent = `Nabzın hareketten sonra %${Math.abs(Math.round(fark / test.dinlenme * 100))} ${fark >= 0 ? "arttı" : "azaldı"}.`;
+}
+
+$("yeniTest").addEventListener("click", () => { test = null; yaz("nabiz.test", null); eforGuncelle(); window.scrollTo(0, 0); });
+
+function gecmisCiz() {
+  const g = oku("nabiz.gecmis", []);
+  const ul = $("gecmis");
+  ul.innerHTML = "";
+  if (!g.length) { const li = document.createElement("li"); li.textContent = "Henüz test yok."; ul.appendChild(li); return; }
+  for (const k of g) {
+    const li = document.createElement("li");
+    const a = document.createElement("span"), b = document.createElement("b");
+    a.textContent = new Date(k.t).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    b.textContent = `${k.d} → ${k.e} BPM (${k.e - k.d >= 0 ? "+" : ""}${k.e - k.d})`;
+    li.append(a, b); ul.appendChild(li);
+  }
+}
+$("gecmisSil").addEventListener("click", () => { yaz("nabiz.gecmis", []); gecmisCiz(); });
+
+// ---- paylasim karti (Canvas) ----
+let kartBlobUrl = "";
+$("kartYap").addEventListener("click", async () => {
+  if (!test || !test.efor) return;
+  try { await document.fonts.load("700 100px Outfit"); } catch {}
+  const c = document.createElement("canvas"); c.width = 1080; c.height = 1350;
+  const x = c.getContext("2d");
+  const fark = test.efor - test.dinlenme;
+  x.fillStyle = fark > 25 ? RENK.yuksek : RENK.normal; x.fillRect(0, 0, 1080, 1350);
+  x.fillStyle = "rgba(0,0,0,.16)"; x.fillRect(0, 1130, 1080, 220);
+  // kalp
+  x.save(); x.translate(540, 330); x.scale(4.2, 4.2); x.translate(-50, -46);
+  x.fillStyle = "#fff"; x.fill(new Path2D("M50 90C46 86 7 60 3 34 0 15 12 2 27 2c10 0 18 6 23 14C55 8 63 2 73 2c15 0 27 13 24 32-4 26-43 52-47 56z"));
+  x.restore();
+  x.fillStyle = "#fff"; x.textAlign = "center";
+  const isim = $("isim").value.trim();
+  x.font = "600 46px Outfit, sans-serif"; x.fillText(isim ? isim + " • Nabız testi" : "Nabız testi", 540, 640);
+  x.font = "700 150px Outfit, sans-serif"; x.fillText(`${test.dinlenme} → ${test.efor}`, 540, 810);
+  x.font = "600 48px Outfit, sans-serif"; x.fillText("BPM • dinlenme → efor", 540, 880);
+  x.font = "700 96px Outfit, sans-serif"; x.fillText(`${fark >= 0 ? "+" : ""}${fark} BPM  (%${Math.abs(Math.round(fark / test.dinlenme * 100))})`, 540, 1020);
+  x.font = "600 38px Outfit, sans-serif"; x.fillText("BLM3007 Grup-22 – Marmara Üniversitesi", 540, 1215);
+  x.font = "400 30px Outfit, sans-serif"; x.globalAlpha = .8;
+  x.fillText(new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "long", year: "numeric" }) + " • Eğitim amaçlı prototip, tıbbi cihaz değildir", 540, 1275);
+  c.toBlob(b => {
+    if (kartBlobUrl) URL.revokeObjectURL(kartBlobUrl);
+    kartBlobUrl = URL.createObjectURL(b);
+    $("kartResim").src = kartBlobUrl;
+    $("kartPerde").classList.add("acik");
+  }, "image/png");
+});
+$("kartIndir").addEventListener("click", () => {
+  const a = document.createElement("a"); a.href = kartBlobUrl; a.download = "nabiz-karti.png"; a.click();
+});
+$("kartKapat").addEventListener("click", () => $("kartPerde").classList.remove("acik"));
+
+// ---------------------------------------------------------------- QR
+function sayfaAdresi() {
+  const u = new URL(location.origin + location.pathname);
+  if (!demo && adres.get("kanal")) { u.searchParams.set("kanal", kanal); if (anahtar) u.searchParams.set("key", anahtar); }
+  return u.toString();
+}
+let qrYuklendi = false;
+function qrGoster() {
+  $("qrAdres").textContent = sayfaAdresi();
+  if (qrYuklendi) return;
+  const s = document.createElement("script");
+  s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+  s.onload = () => {
+    qrYuklendi = true;
+    $("qrAlan").textContent = "";
+    new QRCode($("qrAlan"), { text: sayfaAdresi(), width: 640, height: 640, colorDark: "#111111", colorLight: "#ffffff", correctLevel: QRCode.CorrectLevel.M });
+  };
+  s.onerror = () => { $("qrAlan").textContent = "QR yüklenemedi. İnternet bağlantısını kontrol edin."; };
+  document.head.appendChild(s);
+}
+$("qrIndir").addEventListener("click", () => {
+  const c = $("qrAlan").querySelector("canvas");
+  if (!c) return;
+  const a = document.createElement("a"); a.href = c.toDataURL("image/png"); a.download = "nabiz-qr.png"; a.click();
+});
+$("adresKopyala").addEventListener("click", async e => {
+  try { await navigator.clipboard.writeText(sayfaAdresi()); e.target.textContent = "Kopyalandı"; }
+  catch { e.target.textContent = "Kopyalanamadı"; }
+  setTimeout(() => e.target.textContent = "Adresi kopyala", 1800);
+});
+
+// ---------------------------------------------------------------- ayarlar
+function ayarAc() { $("kanalNo").value = demo ? "" : kanal; $("okumaKey").value = demo ? "" : anahtar; $("ayarHata").hidden = true; $("ayarPerde").classList.add("acik"); }
+$("ayarAc").addEventListener("click", ayarAc);
+$("ayarKapat").addEventListener("click", () => $("ayarPerde").classList.remove("acik"));
+$("ayarForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const k = $("kanalNo").value.trim(), a = $("okumaKey").value.trim();
+  if (!/^\d+$/.test(k)) { $("ayarHata").textContent = "Channel ID yalnızca rakamlardan oluşur."; $("ayarHata").hidden = false; return; }
+  kanal = k; anahtar = a; demo = false;
+  yaz("nabiz.kanal", k); yaz("nabiz.key", a);
+  basla();
+  $("ayarPerde").classList.remove("acik");
+});
+$("demoyaGec").addEventListener("click", () => {
+  yaz("nabiz.kanal", ""); yaz("nabiz.key", ""); kanal = ""; anahtar = ""; demo = true;
+  basla(); $("ayarPerde").classList.remove("acik");
+});
+
+function basla() {
+  $("demoNot").classList.toggle("acik", demo);
+  olcumler = []; son = null; qrYuklendi = false; $("qrAlan").textContent = "QR yükleniyor…";
+  if (location.hash === "#qr") qrGoster();
+  guncelle();
+}
+
+// ---------------------------------------------------------------- PWA
+const iOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const yuklu = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+let yuklemeOlayi = null;
+function kurulumGoster(metin, buton) {
+  if (oku("nabiz.kurulumKapali", false) || yuklu) return;
+  $("kurulumMetin").textContent = metin; $("kurulumBtn").hidden = !buton; $("kurulum").classList.add("acik");
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); yuklemeOlayi = e; kurulumGoster("Bu sayfayı uygulama olarak yükleyebilirsiniz.", true); });
+$("kurulumBtn").addEventListener("click", async () => { if (!yuklemeOlayi) return; yuklemeOlayi.prompt(); await yuklemeOlayi.userChoice; $("kurulum").classList.remove("acik"); });
+$("kurulumKapat").addEventListener("click", () => { $("kurulum").classList.remove("acik"); yaz("nabiz.kurulumKapali", true); });
+if (iOS && !yuklu) kurulumGoster("Uygulama gibi kullanmak için Safari'de Paylaş → Ana Ekrana Ekle.", false);
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+
+gecmisCiz();
+sekme();
+basla();
+}
+</script>
+</body>
+</html>
