@@ -20,6 +20,12 @@
 
 > ⚠ **Write API Key'i asla bu sayfaya yazmayın.** O anahtar Arduino'nun içinde kalmalı; sayfaya konursa herkes kanala sahte veri yazabilir.
 
+## 1b. Field 3'ü açın (kişileri ayırmak için)
+
+Kanal sayfasında **Channel Settings** → **Field 3** kutusunu işaretleyin, adına `Kisi` yazın → en altta **Save Channel**.
+Arduino her ölçülen kişiye bir numara verir ve bunu Field 3'e yazar. Telefon kişileri bu numarayla ayırır.
+(Field 3 açılmasa da sayfa çalışır; o zaman kişileri "parmak yok" kaydına ve zaman boşluklarına göre ayırır.)
+
 ## 2. Kanal numarasını sayfaya yazın
 
 `index.html` dosyasını Not Defteri ile açın, en üstteki `CONFIG` bölümünü bulun:
@@ -55,10 +61,13 @@ Sayfayı telefonda açın → alttaki **QR kod** sekmesi → **QR'ı indir (PNG)
 
 ## Nasıl çalışır?
 
-- Sayfa her 20 saniyede `https://api.thingspeak.com/channels/ID/feeds.json?results=20` adresinden son 20 ölçümü okur (field1 = BPM).
+- Sayfa her 5 saniyede `https://api.thingspeak.com/channels/ID/feeds.json?results=100` adresinden son 100 kaydı okur (field1 = BPM, field3 = kişi numarası). Sayfayı yenilemeye gerek yoktur.
+- Arduino parmak çekilince buluta bir kez 0 gönderir; telefon bunu "Parmak sensörde değil" olarak gösterir.
+- Her kişinin ölçümleri ayrı tutulur: grafik yalnızca şu anki kişiyi gösterir, "Son ölçülen kişiler" listesinde her kişinin ortalaması ve aralığı ayrı yazar.
+- İnternet koparsa eldeki veri silinmez, sayfa birkaç saniyede bir yeniden dener. Telefon uyuyup uyanınca hemen yenilenir. Telefonun saati yanlışsa ilk yeni ölçümde kendini düzeltir.
 - Kalp, `60 / BPM` saniyede bir atar: 70 BPM'de sakin, 120+ BPM'de hızlı.
-- Renkler: **yeşil** normal (50–120), **kırmızı** yüksek (>120), **mavi** düşük (<50), **gri** son ölçüm 90 saniyeden eskiyse.
-- Arduino veriyi ~20 saniyede bir gönderdiği için ekran, sensörün 20–30 saniye gerisinden gelir. Bu normaldir.
+- Renkler: **yeşil** normal (50–120), **kırmızı** yüksek (>120), **mavi** düşük (<50), **gri** parmak yoksa ya da son ölçüm 45 saniyeden eskiyse.
+- Telefondaki sayı, LCD alt satırındaki "Web" değeriyle aynıdır. Arduino 16 saniyede bir gönderir; değer LCD'de değiştikten 2–7 saniye sonra telefona düşer.
 - Efor testi sonuçları yalnızca o telefonun tarayıcısında (localStorage) saklanır, hiçbir yere gönderilmez.
 
 ## Sunum ipucu
