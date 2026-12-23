@@ -112,7 +112,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
     <div data-d="normal"><b>50–120</b>Normal</div>
     <div data-d="yuksek"><b>&gt; 120</b>Yüksek</div>
   </div>
-  <p class="not">Kalp, buluta ulaşan son nabız değerinin hızında atar. Cihaz yaklaşık 20 saniyede bir veri gönderir. Eğitim amaçlı prototiptir, tıbbi cihaz değildir.</p>
+  <p class="not">Bu sayı, LCD'nin alt satırındaki "Web" değeriyle aynıdır; kalp bu hızda atar. Cihaz buluta yaklaşık 16 saniyede bir veri gönderir. Eğitim amaçlı prototiptir, tıbbi cihaz değildir.</p>
 </section>
 
 <!-- ============ EFOR TESTI ============ -->
@@ -271,12 +271,12 @@ nav a[aria-current=page]{background:#fff;color:#1b1b1b}
 //  (Sayfa adresine ?kanal=1234567 eklemek veya Ayarlar penceresi de kullanilabilir.)
 // =====================================================================
 const CONFIG = {
-  kanal: "3624460",          // ThingSpeak Channel ID, or. "2791234"
+  kanal: "",          // ThingSpeak Channel ID, or. "2791234"
   okumaAnahtari: "",  // Read API Key (kanal herkese aciksa bos)
-  yenilemeSn: 5,     // sayfanin buluttan veri cekme araligi
+  yenilemeSn: 5,      // sayfanin buluttan veri cekme araligi
   dusuk: 50,          // bunun altinda: DUSUK
   yuksek: 120,        // bunun ustunde: YUKSEK
-  eskiSn: 90          // son olcum bundan eskiyse "olcum bekleniyor"
+  eskiSn: 45          // son olcum bundan eskiyse "olcum bekleniyor" (Arduino 16 sn'de bir gonderir)
 };
 
 const $ = id => document.getElementById(id);
@@ -289,8 +289,8 @@ let kanal = adres.get("kanal") || oku("nabiz.kanal", "") || CONFIG.kanal;
 let anahtar = adres.get("key") || oku("nabiz.key", "") || CONFIG.okumaAnahtari;
 let demo = !kanal;
 
-const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", bekle: "#3A4250" };
-const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", bekle: "Ölçüm bekleniyor", hata: "Bağlantı yok" };
+const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", parmak: "#3A4250", bekle: "#3A4250" };
+const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", parmak: "Parmak sensörde değil", bekle: "Cihazdan veri gelmiyor", hata: "Bağlantı yok" };
 
 let olcumler = [];      // {t: Date, bpm: Number, id: Number}
 let son = null;         // en son olcum
@@ -312,7 +312,7 @@ async function veriCek() {
   if (!json || json === -1 || !Array.isArray(json.feeds)) throw new Error("veri yok");
   return json.feeds
     .map(f => ({ t: new Date(f.created_at), bpm: parseFloat(f.field1), id: f.entry_id }))
-    .filter(f => Number.isFinite(f.bpm) && f.bpm > 0);
+    .filter(f => Number.isFinite(f.bpm) && f.bpm >= 0);   // 0 = Arduino "parmak yok" gonderdi
 }
 
 function jsonp(url) {
@@ -356,11 +356,12 @@ async function guncelle() {
 
 function durumBul() {
   if (!son || Date.now() - son.t > CONFIG.eskiSn * 1000) return "bekle";
+  if (son.bpm === 0) return "parmak";
   if (son.bpm < CONFIG.dusuk) return "dusuk";
   if (son.bpm > CONFIG.yuksek) return "yuksek";
   return "normal";
 }
-const tazeMi = () => son && Date.now() - son.t <= CONFIG.eskiSn * 1000;
+const tazeMi = () => son && son.bpm > 0 && Date.now() - son.t <= CONFIG.eskiSn * 1000;
 
 // ---------------------------------------------------------------- ekran
 function ciz(d) {
@@ -374,7 +375,7 @@ function ciz(d) {
   alan.classList.toggle("bekliyor", !atsin);
   if (atsin) alan.style.setProperty("--sure", (60 / Math.max(30, Math.min(220, son.bpm))).toFixed(3) + "s");
 
-  $("bpm").textContent = son && d !== "hata" ? Math.round(son.bpm) : "--";
+  $("bpm").textContent = atsin ? Math.round(son.bpm) : "--";
   $("durum").textContent = ETIKET[d];
   for (const k of document.querySelectorAll("#aralik div")) k.classList.toggle("secili", k.dataset.d === d);
   zamanYaz();
@@ -385,13 +386,14 @@ function zamanYaz() {
   if (!son) { $("zaman").textContent = demo ? "" : "Kanalda henüz ölçüm yok"; return; }
   const sn = Math.max(0, Math.round((Date.now() - son.t) / 1000));
   const metin = sn < 60 ? `${sn} sn önce` : sn < 3600 ? `${Math.round(sn / 60)} dk önce` : son.t.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  $("zaman").textContent = "Son ölçüm: " + metin + (tazeMi() ? "" : " • parmağınızı sensöre koyun");
+  if (son.bpm === 0 && Date.now() - son.t <= CONFIG.eskiSn * 1000) { $("zaman").textContent = "Parmağınızı sensöre koyun"; return; }
+  $("zaman").textContent = (tazeMi() ? "Son ölçüm: " : "Son veri: ") + metin + (tazeMi() ? "" : " • cihaz açık mı?");
 }
 
 const svg = $("cizgi");
 function grafik() {
   const w = svg.clientWidth || 300, h = 84, p = 6;
-  const v = olcumler.slice(-20).map(o => o.bpm);
+  const v = olcumler.slice(-20).map(o => o.bpm).filter(b => b > 0);
   if (v.length < 2) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
   const enK = Math.min(...v), enB = Math.max(...v);
   const alt = Math.min(enK - 5, CONFIG.dusuk), ust = Math.max(enB + 5, 90);
@@ -452,7 +454,7 @@ function eforGuncelle() {
   if (test.efor) { sonucGoster(); return; }
   adim2.classList.remove("pasif");
   const yeniVar = canli && son.id > test.dinlenmeId;
-  $("eforDurum").textContent = yeniVar ? `Canlı: ${canli} BPM` : "Yeni ölçüm bekleniyor… (bulut ~20 sn'de bir güncellenir)";
+  $("eforDurum").textContent = yeniVar ? `Canlı: ${canli} BPM` : "Yeni ölçüm bekleniyor… (bulut ~16 sn'de bir güncellenir)";
   $("eforKaydet").disabled = !yeniVar;
 }
 
