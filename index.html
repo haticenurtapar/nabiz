@@ -85,6 +85,18 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 .aralik b{display:block;font-size:15px}
 .aralik .secili{background:#fff;color:#1b1b1b}
 .not{margin:16px 0 0;font-size:12.5px;color:var(--soluk);text-align:center}
+.kisi-etiket{display:block;margin:8px auto 0;font-size:14px;font-weight:600}
+#baglanti.sorun{color:#fff;font-weight:600}
+.kisiler{margin-top:14px;padding:12px 14px;border-radius:18px;background:var(--kart)}
+.kisiler h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.kisiler ul{list-style:none;margin:0;padding:0;font-size:14px}
+.kisiler li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--cizgi)}
+.kisiler li:first-child{border-top:0}
+.kisiler li.simdi{font-weight:700}
+.kisiler p{margin:6px 0 0;font-size:12.5px;color:var(--soluk)}
+.bildirim{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 12px);transform:translate(-50%,-140%);background:#fff;color:#1b1b1b;
+  padding:10px 18px;border-radius:999px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.25);transition:transform .35s ease;z-index:20;white-space:nowrap}
+.bildirim.acik{transform:translate(-50%,0)}
 </style>
 <section class="gorunum acik" id="canli" aria-label="Canlı nabız">
   <div class="kalp-alan bekliyor" id="kalpAlan">
@@ -97,15 +109,21 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
   <div class="deger">
     <div class="bpm" aria-live="polite"><span id="bpm">--</span><small>BPM</small></div>
     <span class="durum" id="durum">Bağlanıyor…</span>
+    <span class="kisi-etiket" id="kisiEtiket" hidden></span>
     <p class="zaman" id="zaman">&nbsp;</p>
   </div>
   <div class="sayac">
-    <div class="sayac-ust"><span>Sonraki güncelleme</span><span id="sayacSn">20 sn</span></div>
+    <div class="sayac-ust"><span id="baglanti">Bağlanıyor…</span><span id="sayacSn">5 sn</span></div>
     <div class="cubuk"><i id="cubuk"></i></div>
   </div>
   <div class="grafik">
-    <div class="grafik-ust"><span>Son ölçümler</span><span id="grafikAralik"></span></div>
+    <div class="grafik-ust"><span id="grafikBaslik">Ölçümler</span><span id="grafikAralik"></span></div>
     <svg id="cizgi" aria-label="Son nabız ölçümlerinin çizgi grafiği"></svg>
+  </div>
+  <div class="kisiler">
+    <h3>Son ölçülen kişiler</h3>
+    <ul id="kisiler"></ul>
+    <p>Her kişinin ölçümü ayrı tutulur. Parmak çekilip başka biri koyunca sayfa yenilenmeden yeni kişi başlar.</p>
   </div>
   <div class="aralik" id="aralik">
     <div data-d="dusuk"><b>&lt; 50</b>Düşük</div>
@@ -155,7 +173,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 
   <div class="adim pasif" id="adim2">
     <h3><span>2</span>Efor nabzı</h3>
-    <p>30 saniye yerinde koş ya da 15 kez çömel-kalk. Sonra hemen parmağını sensöre koy ve yeni ölçümü bekle.</p>
+    <p>30 saniye yerinde koş ya da 15 kez çömel-kalk. Sonra hemen parmağını sensöre koy ve yeni ölçümü bekle. Parmağını çektiğin için sistem seni yeni kişi olarak sayabilir; bu normal.</p>
     <p class="kayit" id="eforDurum">Önce 1. adımı tamamla</p>
     <button class="ana" id="eforKaydet" disabled>Efor nabzımı kaydet</button>
   </div>
@@ -215,6 +233,7 @@ nav{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;g
 nav a{flex:1;max-width:180px;min-height:48px;display:grid;place-items:center;border-radius:14px;color:#fff;text-decoration:none;font-weight:600;font-size:15px}
 nav a[aria-current=page]{background:#fff;color:#1b1b1b}
 </style>
+<div class="bildirim" id="bildirim" role="status" aria-live="polite"></div>
 <nav aria-label="Bölümler">
   <a href="#canli" aria-current="page">Canlı</a>
   <a href="#efor">Efor testi</a>
@@ -276,7 +295,8 @@ const CONFIG = {
   yenilemeSn: 5,      // sayfanin buluttan veri cekme araligi
   dusuk: 50,          // bunun altinda: DUSUK
   yuksek: 120,        // bunun ustunde: YUKSEK
-  eskiSn: 45          // son olcum bundan eskiyse "olcum bekleniyor" (Arduino 16 sn'de bir gonderir)
+  eskiSn: 45,         // son olcum bundan eskiyse "olcum bekleniyor" (Arduino 16 sn'de bir gonderir)
+  kisiAraSn: 60       // ayni kisinin iki olcumu arasinda bundan uzun bosluk varsa yeni kisi say
 };
 
 const $ = id => document.getElementById(id);
@@ -290,20 +310,30 @@ let anahtar = adres.get("key") || oku("nabiz.key", "") || CONFIG.okumaAnahtari;
 let demo = !kanal;
 
 const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", parmak: "#3A4250", bekle: "#3A4250" };
-const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", parmak: "Parmak sensörde değil", bekle: "Cihazdan veri gelmiyor", hata: "Bağlantı yok" };
+const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", parmak: "Parmak sensörde değil", bekle: "Ölçüm bekleniyor", hata: "Bağlantı yok" };
 
-let olcumler = [];      // {t: Date, bpm: Number, id: Number}
-let son = null;         // en son olcum
-let sonrakiCekim = 0;
+let olcumler = [];      // {t: Date, bpm: Number, id: Number, kisi: Number|null}
+let son = null;         // en son kayit (0 = parmak yok)
+let kisiler = [];       // her kisinin olcumleri ayri: {anahtar, kisi, bas, son, d: [bpm...]}
+let aktifKisi = null;   // su an olculen kisi (yoksa null)
+let oncekiAktif;        // yeni kisi algilamak icin
+let sonrakiCekim = 0, sonKontrol = 0, hataSayisi = 0, cekiliyor = false, kanalSurum = 0;
+let saatFarki = oku("nabiz.saat", 0);   // telefon saati - sunucu saati (ms); telefon saati yanlissa duzeltir
+const sunucuSimdi = () => Date.now() - saatFarki;
+const yasMs = o => sunucuSimdi() - o.t;
 
 // ---------------------------------------------------------------- veri
 async function veriCek() {
   if (demo) return demoVeri();
-  const url = `https://api.thingspeak.com/channels/${encodeURIComponent(kanal)}/feeds.json?results=20` +
-              (anahtar ? `&api_key=${encodeURIComponent(anahtar)}` : "");
+  // _= parametresi her istegi farkli yapar: tarayici/ThingSpeak eski cevabi onbellekten veremez
+  const url = `https://api.thingspeak.com/channels/${encodeURIComponent(kanal)}/feeds.json?results=100` +
+              (anahtar ? `&api_key=${encodeURIComponent(anahtar)}` : "") + `&_=${Date.now()}`;
   let json;
   try {
-    const r = await fetch(url, { cache: "no-store" });
+    const kontrol = new AbortController();
+    const zaman = setTimeout(() => kontrol.abort(), 8000);
+    const r = await fetch(url, { cache: "no-store", signal: kontrol.signal });
+    clearTimeout(zaman);
     if (!r.ok) throw new Error("HTTP " + r.status);
     json = await r.json();
   } catch (e) {
@@ -311,13 +341,15 @@ async function veriCek() {
   }
   if (!json || json === -1 || !Array.isArray(json.feeds)) throw new Error("veri yok");
   return json.feeds
-    .map(f => ({ t: new Date(f.created_at), bpm: parseFloat(f.field1), id: f.entry_id }))
-    .filter(f => Number.isFinite(f.bpm) && f.bpm >= 0);   // 0 = Arduino "parmak yok" gonderdi
+    .map(f => ({ t: new Date(f.created_at).getTime(), bpm: parseFloat(f.field1), id: f.entry_id,
+                 kisi: f.field3 != null && f.field3 !== "" ? parseInt(f.field3, 10) : null }))
+    .filter(f => Number.isFinite(f.bpm) && f.bpm >= 0 && Number.isFinite(f.t))   // 0 = Arduino "parmak yok" gonderdi
+    .sort((a, b) => a.id - b.id);
 }
 
 function jsonp(url) {
   return new Promise((ok, red) => {
-    const ad = "tsCb" + Date.now();
+    const ad = "tsCb" + Date.now() + Math.floor(Math.random() * 1000);
     const s = document.createElement("script");
     const bitir = () => { delete window[ad]; s.remove(); };
     window[ad] = d => { bitir(); ok(d); };
@@ -328,40 +360,110 @@ function jsonp(url) {
   });
 }
 
-// Demo: gercekci gorunen, yavasca degisen sahte veri (efor testinde yukselir)
-let demoBpm = 72, demoId = 100, demoHedef = 72;
+// Demo: iki kisi sirayla olculuyormus gibi sahte veri (efor testinde nabiz yukselir)
+let demoBpm = 72, demoId = 100, demoHedef = 72, demoKisi = 2;
 function demoVeri() {
   const simdi = Date.now();
   if (!olcumler.length) {
-    for (let i = 19; i >= 0; i--) olcumler.push({ t: new Date(simdi - i * 20000), bpm: Math.round(70 + Math.sin(i / 3) * 3 + Math.random() * 2), id: demoId++ });
-    return olcumler.slice();
+    const d = [];
+    for (let i = 0; i < 8; i++) d.push({ t: simdi - (30 - i) * 16000, bpm: Math.round(84 + Math.random() * 4), id: demoId++, kisi: 1 });
+    d.push({ t: simdi - 21 * 16000, bpm: 0, id: demoId++, kisi: 1 });
+    for (let i = 21; i >= 0; i--) d.push({ t: simdi - i * 16000, bpm: Math.round(70 + Math.sin(i / 3) * 3 + Math.random() * 2), id: demoId++, kisi: 2 });
+    return d;
   }
   demoBpm += (demoHedef - demoBpm) * 0.45 + (Math.random() - 0.5) * 3;
-  const yeni = olcumler.slice(-19);
-  yeni.push({ t: new Date(simdi), bpm: Math.round(demoBpm), id: demoId++ });
-  return yeni;
+  return [...olcumler.slice(-99), { t: simdi, bpm: Math.round(demoBpm), id: demoId++, kisi: demoKisi }];
+}
+
+// Telefon saati yanlissa: yeni bir kayit ilk gorundugunde gercek gecikmesi en fazla birkac saniyedir.
+// Gorunen gecikme bundan cok farkliysa aradaki fark telefon saatinin hatasidir.
+function saatDuzelt(yeni, oncekiSonId, oncekiKontrol) {
+  if (demo || oncekiSonId == null || !yeni.length) return;
+  const enYeni = yeni[yeni.length - 1];
+  if (enYeni.id <= oncekiSonId || Date.now() - oncekiKontrol > (CONFIG.yenilemeSn + 4) * 1000) return;
+  const gorunen = Date.now() - enYeni.t;                   // = gercek gecikme + saat hatasi
+  // ThingSpeak bazen birkac saniye gec gosterebilir; sadece belirgin saat hatasini (30 sn+) duzelt
+  const normalUst = (CONFIG.yenilemeSn + 30) * 1000;
+  saatFarki = (gorunen < -5000 || gorunen > normalUst) ? gorunen - 2000 : 0;
+  yaz("nabiz.saat", saatFarki);   // bir sonraki acilista da dogru olsun
 }
 
 async function guncelle() {
+  if (cekiliyor) return;                // ust uste istek gonderme
+  cekiliyor = true;
+  const surum = kanalSurum;
   try {
-    olcumler = await veriCek();
-    son = olcumler[olcumler.length - 1] || null;
-    ciz(durumBul());
+    const yeni = await veriCek();
+    if (surum !== kanalSurum) return;   // bu arada kanal degistirildi: eski kanalin cevabini kullanma
+    // Ag yavassa eski bir cevap yenisinden sonra gelebilir: eskiyse yok say
+    const eskiCevap = son && yeni.length && yeni[yeni.length - 1].id < son.id && yeni[yeni.length - 1].t <= son.t;
+    if (!eskiCevap) {
+      saatDuzelt(yeni, son ? son.id : null, sonKontrol);
+      olcumler = yeni;
+      son = olcumler[olcumler.length - 1] || null;
+    }
+    hataSayisi = 0;
+    sonKontrol = Date.now();
   } catch (e) {
-    ciz("hata");
+    hataSayisi++;                       // eldeki veriyi silme; birazdan tekrar dene
+  } finally {
+    cekiliyor = false;
+    kisileriAyir();
+    ciz(durumBul());
+    // hata varsa 3, 6, 9... sn sonra (en fazla 30 sn) tekrar dene
+    const bekle = hataSayisi ? Math.min(30, 3 * hataSayisi) : CONFIG.yenilemeSn;
+    sonrakiCekim = Date.now() + bekle * 1000;
+    eforGuncelle();
   }
-  sonrakiCekim = Date.now() + CONFIG.yenilemeSn * 1000;
-  eforGuncelle();
+}
+
+// ---- kisileri ayirma ----
+// Yeni kisi: (1) Arduino'nun gonderdigi kisi numarasi (field3) degistiyse,
+// (2) arada 0 (parmak yok) geldiyse, (3) iki olcum arasinda uzun bosluk varsa.
+function kisileriAyir() {
+  kisiler = [];
+  let k = null;
+  for (const o of olcumler) {
+    if (o.bpm === 0) { k = null; continue; }
+    const yeniKisi = !k || (o.kisi != null && k.kisi != null && o.kisi !== k.kisi) ||
+                     (o.t - k.son > CONFIG.kisiAraSn * 1000);
+    if (yeniKisi) { k = { anahtar: o.id, kisi: o.kisi, bas: o.t, son: o.t, d: [] }; kisiler.push(k); }
+    k.d.push(o.bpm); k.son = o.t;
+  }
+  aktifKisi = tazeMi() ? kisiler[kisiler.length - 1] || null : null;
+
+  const a = aktifKisi ? aktifKisi.anahtar : null;
+  if (oncekiAktif !== undefined && a !== null && a !== oncekiAktif) bildir("Yeni kişi algılandı");
+  oncekiAktif = a;
+}
+
+function kisiAdi(k) {
+  if (k.kisi != null) return "Kişi " + k.kisi;
+  return new Date(k.bas + saatFarki).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " ölçümü";
+}
+const ort = d => Math.round(d.reduce((a, b) => a + b, 0) / d.length);
+function sureYaz(ms) {
+  const sn = Math.max(0, Math.round(ms / 1000));
+  return sn < 60 ? `${sn} sn` : `${Math.floor(sn / 60)} dk ${sn % 60} sn`;
+}
+
+let bildirimZaman;
+function bildir(metin) {
+  const b = $("bildirim");
+  b.textContent = metin;
+  b.classList.add("acik");
+  clearTimeout(bildirimZaman);
+  bildirimZaman = setTimeout(() => b.classList.remove("acik"), 3500);
 }
 
 function durumBul() {
-  if (!son || Date.now() - son.t > CONFIG.eskiSn * 1000) return "bekle";
-  if (son.bpm === 0) return "parmak";
+  if (son && son.bpm === 0) return "parmak";   // Arduino 0'i bir kez gonderir; yeni deger gelene kadar gecerli
+  if (!son || yasMs(son) > CONFIG.eskiSn * 1000) return "bekle";
   if (son.bpm < CONFIG.dusuk) return "dusuk";
   if (son.bpm > CONFIG.yuksek) return "yuksek";
   return "normal";
 }
-const tazeMi = () => son && son.bpm > 0 && Date.now() - son.t <= CONFIG.eskiSn * 1000;
+function tazeMi() { return !!son && son.bpm > 0 && yasMs(son) <= CONFIG.eskiSn * 1000; }
 
 // ---------------------------------------------------------------- ekran
 function ciz(d) {
@@ -380,46 +482,81 @@ function ciz(d) {
   for (const k of document.querySelectorAll("#aralik div")) k.classList.toggle("secili", k.dataset.d === d);
   zamanYaz();
   grafik();
+  kisiListesi();
 }
 
 function zamanYaz() {
-  if (!son) { $("zaman").textContent = demo ? "" : "Kanalda henüz ölçüm yok"; return; }
-  const sn = Math.max(0, Math.round((Date.now() - son.t) / 1000));
-  const metin = sn < 60 ? `${sn} sn önce` : sn < 3600 ? `${Math.round(sn / 60)} dk önce` : son.t.toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-  if (son.bpm === 0 && Date.now() - son.t <= CONFIG.eskiSn * 1000) { $("zaman").textContent = "Parmağınızı sensöre koyun"; return; }
-  $("zaman").textContent = (tazeMi() ? "Son ölçüm: " : "Son veri: ") + metin + (tazeMi() ? "" : " • cihaz açık mı?");
+  const z = $("zaman"), ke = $("kisiEtiket");
+  if (aktifKisi) { ke.hidden = false; ke.textContent = `${kisiAdi(aktifKisi)} • ${sureYaz(sunucuSimdi() - aktifKisi.bas)} önce başladı`; }
+  else ke.hidden = true;
+  if (!son) { z.textContent = demo ? "" : (sonKontrol ? "Kanalda henüz ölçüm yok" : ""); }
+  else if (son.bpm === 0) z.textContent = "Parmağınızı sensöre koyun. Ölçüm başlayınca ~20 sn içinde burada görünür.";
+  else {
+    const sn = Math.max(0, Math.round(yasMs(son) / 1000));
+    const metin = sn < 60 ? `${sn} sn önce` : sn < 3600 ? `${Math.round(sn / 60)} dk önce`
+      : new Date(son.t + saatFarki).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    z.textContent = tazeMi() ? "Son ölçüm: " + metin : "Son veri: " + metin + " • parmağınızı sabit tutun";
+  }
+  // canli baglanti gostergesi
+  const bd = $("baglanti");
+  if (hataSayisi) { bd.textContent = "⚠ Bağlantı sorunu, tekrar deneniyor"; bd.classList.add("sorun"); }
+  else if (sonKontrol) { bd.textContent = `● Canlı • son kontrol ${Math.round((Date.now() - sonKontrol) / 1000)} sn önce`; bd.classList.remove("sorun"); }
 }
 
 const svg = $("cizgi");
 function grafik() {
   const w = svg.clientWidth || 300, h = 84, p = 6;
-  const v = olcumler.slice(-20).map(o => o.bpm).filter(b => b > 0);
-  if (v.length < 2) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
+  const k = aktifKisi || kisiler[kisiler.length - 1];
+  $("grafikBaslik").textContent = !k ? "Ölçümler" : aktifKisi ? `${kisiAdi(k)} – bu kişinin ölçümleri` : `Önceki kişi (${kisiAdi(k)})`;
+  const v = k ? k.d.slice(-30) : [];
+  if (v.length < 1) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
   const enK = Math.min(...v), enB = Math.max(...v);
+  $("grafikAralik").textContent = v.length > 1 ? `ort ${ort(v)} • ${Math.round(enK)}–${Math.round(enB)}` : `${Math.round(v[0])} BPM`;
   const alt = Math.min(enK - 5, CONFIG.dusuk), ust = Math.max(enB + 5, 90);
-  const x = i => p + i * (w - 2 * p) / (v.length - 1);
+  const x = i => v.length === 1 ? w / 2 : p + i * (w - 2 * p) / (v.length - 1);
   const y = b => h - p - (b - alt) * (h - 2 * p) / (ust - alt);
   const yol = v.map((b, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(b).toFixed(1)}`).join("");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.innerHTML =
+  svg.innerHTML = (v.length > 1 ?
     `<path d="${yol}L${x(v.length - 1)},${h}L${x(0)},${h}Z" fill="rgba(255,255,255,.14)"/>` +
-    `<path d="${yol}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
+    `<path d="${yol}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "") +
     `<circle cx="${x(v.length - 1)}" cy="${y(v[v.length - 1])}" r="4.5" fill="#fff"/>`;
-  $("grafikAralik").textContent = `${Math.round(enK)}–${Math.round(enB)} BPM`;
 }
 const izleyici = new ResizeObserver(grafik);
 izleyici.observe(svg);
 
-// geri sayim cubugu ve "x sn once" her 250 ms
+function kisiListesi() {
+  const ul = $("kisiler");
+  ul.innerHTML = "";
+  const liste = kisiler.slice(-6).reverse();
+  if (!liste.length) { const li = document.createElement("li"); li.textContent = "Henüz ölçüm yok."; ul.appendChild(li); return; }
+  for (const k of liste) {
+    const li = document.createElement("li");
+    if (k === aktifKisi) li.className = "simdi";
+    const a = document.createElement("span"), b = document.createElement("b");
+    const saat = new Date(k.bas + saatFarki).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+    a.textContent = `${kisiAdi(k)} • ${saat}${k === aktifKisi ? " • şu an" : ""}`;
+    b.textContent = k.d.length > 1 ? `ort ${ort(k.d)} (${Math.round(Math.min(...k.d))}–${Math.round(Math.max(...k.d))})` : `${Math.round(k.d[0])} BPM`;
+    li.append(a, b); ul.appendChild(li);
+  }
+}
+
+// geri sayim cubugu her 250 ms; zaman yazilari her saniye
 function sayac() {
   const kalan = Math.max(0, sonrakiCekim - Date.now());
-  $("cubuk").style.transform = `scaleX(${kalan / (CONFIG.yenilemeSn * 1000)})`;
+  $("cubuk").style.transform = `scaleX(${Math.min(1, kalan / (CONFIG.yenilemeSn * 1000))})`;
   $("sayacSn").textContent = Math.ceil(kalan / 1000) + " sn";
   if (kalan === 0 && sonrakiCekim) { sonrakiCekim = 0; guncelle(); }
+  // bekci: herhangi bir sebeple dongu durduysa yeniden baslat
+  else if (!sonrakiCekim && !cekiliyor && Date.now() - sonKontrol > (CONFIG.yenilemeSn + 10) * 1000) guncelle();
 }
 setInterval(sayac, 250);
-setInterval(zamanYaz, 1000);
+setInterval(() => { zamanYaz(); if (son) { const d = durumBul(); if ($("durum").textContent !== ETIKET[d]) { kisileriAyir(); ciz(d); } } }, 1000);
+// Telefon uyuyup uyaninca, sekmeye geri donulunce veya internet gelince hemen yenile
 document.addEventListener("visibilitychange", () => { if (!document.hidden) guncelle(); });
+addEventListener("pageshow", () => guncelle());
+addEventListener("focus", () => guncelle());
+addEventListener("online", () => guncelle());
 
 // ---------------------------------------------------------------- sekmeler
 function sekme() {
@@ -436,12 +573,15 @@ function sekme() {
 addEventListener("hashchange", sekme);
 
 // ---------------------------------------------------------------- efor testi
-let test = oku("nabiz.test", null);   // {dinlenme, dinlenmeId, efor}
+let test = oku("nabiz.test", null);   // {dinlenme, dinlenmeId, efor, t}
+const TEST_OMRU = 15 * 60 * 1000;      // yarim kalan test 15 dk sonra kendiliginden sifirlanir
 function eforGuncelle() {
+  if (test && !test.efor && Date.now() - test.t > TEST_OMRU) { test = null; yaz("nabiz.test", null); }
   const canli = tazeMi() ? Math.round(son.bpm) : null;
+  const kim = aktifKisi ? ` (${kisiAdi(aktifKisi)})` : "";
   const adim2 = $("adim2");
   if (!test) {
-    $("dinlenmeDeger").textContent = `Canlı: ${canli ?? "--"} BPM`;
+    $("dinlenmeDeger").textContent = `Canlı: ${canli ?? "--"} BPM${canli ? kim : ""}`;
     $("dinlenmeKaydet").disabled = !canli;
     adim2.classList.add("pasif");
     $("eforDurum").textContent = "Önce 1. adımı tamamla";
@@ -454,7 +594,7 @@ function eforGuncelle() {
   if (test.efor) { sonucGoster(); return; }
   adim2.classList.remove("pasif");
   const yeniVar = canli && son.id > test.dinlenmeId;
-  $("eforDurum").textContent = yeniVar ? `Canlı: ${canli} BPM` : "Yeni ölçüm bekleniyor… (bulut ~16 sn'de bir güncellenir)";
+  $("eforDurum").textContent = yeniVar ? `Canlı: ${canli} BPM${kim}` : "Yeni ölçüm bekleniyor… (bulut ~16 sn'de bir güncellenir)";
   $("eforKaydet").disabled = !yeniVar;
 }
 
@@ -462,7 +602,7 @@ $("dinlenmeKaydet").addEventListener("click", () => {
   if (!tazeMi()) return;
   test = { dinlenme: Math.round(son.bpm), dinlenmeId: son.id, efor: null, t: Date.now() };
   yaz("nabiz.test", test);
-  if (demo) demoHedef = 104;             // demoda efor sonrasi nabzi yukselt
+  if (demo) { demoHedef = 104; }         // demoda efor sonrasi nabzi yukselt
   eforGuncelle();
   $("adim2").scrollIntoView({ behavior: "smooth", block: "center" });
 });
@@ -596,7 +736,9 @@ $("demoyaGec").addEventListener("click", () => {
 
 function basla() {
   $("demoNot").classList.toggle("acik", demo);
-  olcumler = []; son = null; qrYuklendi = false; $("qrAlan").textContent = "QR yükleniyor…";
+  kanalSurum++; cekiliyor = false;
+  olcumler = []; son = null; kisiler = []; aktifKisi = null; oncekiAktif = undefined; sonKontrol = 0; hataSayisi = 0;
+  qrYuklendi = false; $("qrAlan").textContent = "QR yükleniyor…";
   if (location.hash === "#qr") qrGoster();
   guncelle();
 }
