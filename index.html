@@ -42,6 +42,10 @@ header h1{font-size:18px;font-weight:600;margin:0;flex:1;line-height:1.2}
 header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 .ikon-buton{width:44px;height:44px;background:var(--kart);display:grid;place-items:center;font-size:20px}
 .ikon-buton[hidden]{display:none}
+.canli{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:var(--kart);font-size:13px;font-weight:600;white-space:nowrap}
+.canli i{width:8px;height:8px;border-radius:50%;background:#7CF2C4;animation:nokta 2s ease-out infinite}
+.canli.sorun i{background:#FFC95C;animation:none}
+@keyframes nokta{0%{box-shadow:0 0 0 0 rgba(124,242,196,.6)}70%,100%{box-shadow:0 0 0 8px rgba(124,242,196,0)}}
 .demo{display:none;margin:6px 0 0;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.22);font-size:13px}
 .demo.acik{display:block}
 .kurulum{display:none;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fff;color:#1b1b1b;font-size:14px;align-items:center;gap:10px}
@@ -52,6 +56,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 <div class="uygulama">
 <header>
   <h1>Nabız Canlı<small>BLM3007 Grup-22 • IoT nabız izleme</small></h1>
+  <span class="canli" id="canliNokta"><i></i><span id="canliYazi">Bağlanıyor</span></span>
   <button class="ikon-buton" id="ayarAc" aria-label="Ayarlar" hidden>⚙</button>
 </header>
 <p class="demo" id="demoNot">Demo verisi gösteriliyor. Gerçek ölçümler için ⚙ Ayarlar'dan ThingSpeak kanal numarasını girin.</p>
@@ -61,25 +66,32 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 <style>
 .gorunum{display:none;flex:1;flex-direction:column}
 .gorunum.acik{display:flex}
-.kalp-alan{position:relative;display:grid;place-items:center;margin:18px auto 4px;width:min(72vw,300px);aspect-ratio:1}
+.kalp-alan{position:relative;display:grid;place-items:center;margin:28px auto 0;width:min(60vw,250px);aspect-ratio:1}
 .halka{position:absolute;inset:8%;border-radius:50%;border:2px solid rgba(255,255,255,.35);opacity:0}
 .kalp{width:78%;filter:drop-shadow(0 10px 24px rgba(0,0,0,.28));transform-origin:50% 55%}
 .atiyor .kalp{animation:at var(--sure,1s) ease-in-out infinite}
 .atiyor .halka{animation:halka var(--sure,1s) ease-out infinite}
 @keyframes at{0%{transform:scale(1)}12%{transform:scale(1.16)}22%{transform:scale(1.02)}32%{transform:scale(1.10)}48%,100%{transform:scale(1)}}
 @keyframes halka{0%{transform:scale(.82);opacity:.7}70%,100%{transform:scale(1.18);opacity:0}}
-.bekliyor .kalp{opacity:.55}
-.deger{text-align:center;margin-top:6px}
-.bpm{font-size:clamp(64px,22vw,104px);font-weight:700;line-height:1;letter-spacing:-.02em}
-.bpm small{font-size:22px;font-weight:600;margin-left:6px;letter-spacing:0}
-.bpm-not{margin:6px 0 0;font-size:13px;color:var(--soluk)}
-.durum{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;font-size:18px}
-.zaman{margin:8px 0 0;color:var(--soluk);font-size:14px}
+.bekliyor .kalp{opacity:.4}
+.deger{text-align:center;margin-top:20px;display:flex;flex-direction:column;align-items:center}
+.bpm{display:flex;align-items:baseline;justify-content:center;gap:8px;font-size:clamp(76px,24vw,112px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.bpm small{font-size:20px;font-weight:600;letter-spacing:.04em;opacity:.8}
+.bpm.bos #bpm{font-weight:400;opacity:.6}
+.bpm.bos small{opacity:.45}
+.bpm-not{margin:10px 0 0;font-size:13px;color:var(--soluk)}
+.bpm-not[hidden]{display:none}
+.durum{display:inline-block;margin-top:16px;padding:7px 18px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;font-size:17px}
+.zaman{margin:10px 0 0;color:var(--soluk);font-size:15px}
+.zaman:empty{display:none}
+.son-olcum{margin:6px 0 0;font-size:14px;color:var(--soluk)}
+.son-olcum[hidden]{display:none}
 .sayac{margin-top:22px}
 .sayac-ust{display:flex;justify-content:space-between;font-size:13px;color:var(--soluk);margin-bottom:6px}
 .cubuk{height:8px;border-radius:99px;background:var(--cizgi);overflow:hidden}
 .cubuk i{display:block;height:100%;width:100%;background:#fff;border-radius:99px;transform-origin:left}
-.grafik{margin-top:18px;padding:12px 14px;border-radius:18px;background:var(--kart)}
+.grafik{margin-top:28px;padding:12px 14px;border-radius:18px;background:var(--kart)}
+.grafik[hidden]{display:none}
 .grafik-ust{display:flex;justify-content:space-between;font-size:13px;color:var(--soluk)}
 #cizgi{display:block;width:100%;height:84px;margin-top:6px}
 .aralik{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px;font-size:13px;text-align:center}
@@ -87,9 +99,10 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 .aralik b{display:block;font-size:15px}
 .aralik .secili{background:#fff;color:#1b1b1b}
 .not{margin:16px 0 0;font-size:12.5px;color:var(--soluk);text-align:center}
-.kisi-etiket{display:block;margin:8px auto 0;font-size:14px;font-weight:600}
-#baglanti.sorun{color:#fff;font-weight:600}
+.kisi-etiket{display:block;margin:10px auto 0;font-size:15px;font-weight:600}
+.kisi-etiket[hidden]{display:none}
 .kisiler{margin-top:14px;padding:12px 14px;border-radius:18px;background:var(--kart)}
+.grafik[hidden]+.kisiler{margin-top:28px}
 .kisiler h3{margin:0 0 4px;font-size:15px;font-weight:600}
 .kisiler ul{list-style:none;margin:0;padding:0;font-size:14px}
 .kisiler li{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid var(--cizgi)}
@@ -109,17 +122,14 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
     </svg>
   </div>
   <div class="deger">
-    <div class="bpm" aria-live="polite"><span id="bpm">--</span><small>BPM</small></div>
-    <p class="bpm-not">Son gönderilen değer • 16 sn'de bir yenilenir</p>
-    <span class="durum" id="durum">Bağlanıyor…</span>
+    <div class="bpm bos" id="bpmKutu" aria-live="polite"><span id="bpm">—</span><small>BPM</small></div>
+    <span class="durum" id="durum">Bağlanıyor</span>
     <span class="kisi-etiket" id="kisiEtiket" hidden></span>
-    <p class="zaman" id="zaman">&nbsp;</p>
+    <p class="zaman" id="zaman"></p>
+    <p class="son-olcum" id="sonOlcum" hidden></p>
+    <p class="bpm-not" id="bpmNot" hidden>Son gönderilen değer • 16 sn'de bir yenilenir</p>
   </div>
-  <div class="sayac">
-    <div class="sayac-ust"><span id="baglanti">Bağlanıyor…</span><span id="sayacSn">5 sn</span></div>
-    <div class="cubuk"><i id="cubuk"></i></div>
-  </div>
-  <div class="grafik">
+  <div class="grafik" id="grafikKutu" hidden>
     <div class="grafik-ust"><span id="grafikBaslik">Ölçümler</span><span id="grafikAralik"></span></div>
     <svg id="cizgi" aria-label="Son nabız ölçümlerinin çizgi grafiği"></svg>
   </div>
@@ -133,7 +143,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
     <div data-d="normal"><b>50–120</b>Normal</div>
     <div data-d="yuksek"><b>&gt; 120</b>Yüksek</div>
   </div>
-  <p class="not">Bu sayı, LCD'nin alt satırındaki "Web" değeriyle aynıdır; kalp bu hızda atar. Cihaz buluta yaklaşık 16 saniyede bir veri gönderir. Eğitim amaçlı prototiptir, tıbbi cihaz değildir.</p>
+  <p class="not">Ekrandaki sayı, cihazın internete en son gönderdiği nabız değeridir; cihaz 16 saniyede bir gönderir. Eğitim amaçlı prototiptir, tıbbi cihaz değildir.</p>
 </section>
 
 <!-- ============ EFOR TESTI ============ -->
@@ -314,7 +324,7 @@ let anahtar = adres.get("key") || CONFIG.okumaAnahtari;
 let demo = !kanal;
 
 const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", parmak: "#3A4250", bekle: "#3A4250" };
-const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", parmak: "Parmak sensörde değil", bekle: "Ölçüm bekleniyor", hata: "Bağlantı yok" };
+const ETIKET = { normal: "Normal", yuksek: "Yüksek nabız", dusuk: "Düşük nabız", parmak: "Ölçüme hazır", bekle: "Ölçüme hazır", hata: "Bağlantı bekleniyor" };
 
 let olcumler = [];      // {t: Date, bpm: Number, id: Number, kisi: Number|null}
 let son = null;         // en son kayit (0 = parmak yok)
@@ -442,8 +452,7 @@ function kisileriAyir() {
 }
 
 function kisiAdi(k) {
-  if (k.kisi != null) return "Kişi " + k.kisi;
-  return new Date(k.bas + saatFarki).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) + " ölçümü";
+  return k.kisi != null ? "Kişi " + k.kisi : "Ölçüm";
 }
 const ort = d => Math.round(d.reduce((a, b) => a + b, 0) / d.length);
 function sureYaz(ms) {
@@ -461,6 +470,7 @@ function bildir(metin) {
 }
 
 function durumBul() {
+  if (!son && hataSayisi) return "hata";
   if (son && son.bpm === 0) return "parmak";   // Arduino 0'i bir kez gonderir; yeni deger gelene kadar gecerli
   if (!son || yasMs(son) > CONFIG.eskiSn * 1000) return "bekle";
   if (son.bpm < CONFIG.dusuk) return "dusuk";
@@ -481,7 +491,9 @@ function ciz(d) {
   alan.classList.toggle("bekliyor", !atsin);
   if (atsin) alan.style.setProperty("--sure", (60 / Math.max(30, Math.min(220, son.bpm))).toFixed(3) + "s");
 
-  $("bpm").textContent = atsin ? Math.round(son.bpm) : "--";
+  $("bpm").textContent = atsin ? Math.round(son.bpm) : "—";
+  $("bpmKutu").classList.toggle("bos", !atsin);
+  $("bpmNot").hidden = !atsin;
   $("durum").textContent = ETIKET[d];
   for (const k of document.querySelectorAll("#aralik div")) k.classList.toggle("secili", k.dataset.d === d);
   zamanYaz();
@@ -490,40 +502,41 @@ function ciz(d) {
 }
 
 function zamanYaz() {
-  const z = $("zaman"), ke = $("kisiEtiket");
-  if (aktifKisi) { ke.hidden = false; ke.textContent = `${kisiAdi(aktifKisi)} • ${sureYaz(sunucuSimdi() - aktifKisi.bas)} önce başladı`; }
+  const z = $("zaman"), ke = $("kisiEtiket"), so = $("sonOlcum");
+  // Olcum varken: sadece kisi adi (Arduino kisi numarasi gonderiyorsa)
+  if (aktifKisi && aktifKisi.kisi != null) { ke.hidden = false; ke.textContent = kisiAdi(aktifKisi); }
   else ke.hidden = true;
-  if (!son) { z.textContent = demo ? "" : (sonKontrol ? "Kanalda henüz ölçüm yok" : ""); }
-  else if (son.bpm === 0) z.textContent = "Parmağınızı sensöre koyun. Ölçüm başlayınca ~20 sn içinde burada görünür.";
+  if (tazeMi()) { z.textContent = ""; so.hidden = true; }
   else {
-    const sn = Math.max(0, Math.round(yasMs(son) / 1000));
-    const metin = sn < 60 ? `${sn} sn önce` : sn < 3600 ? `${Math.round(sn / 60)} dk önce`
-      : new Date(son.t + saatFarki).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
-    z.textContent = tazeMi() ? "Son ölçüm: " + metin : "Son veri: " + metin + " • parmağınızı sabit tutun";
+    z.textContent = durumBul() === "hata" ? "İnternet bağlantısı kontrol ediliyor" : "Parmağınızı yerleştirin";
+    const sonGercek = [...olcumler].reverse().find(o => o.bpm > 0);   // en son gercek olcum
+    so.hidden = !sonGercek;
+    if (sonGercek) so.textContent = `Son ölçüm: ${Math.round(sonGercek.bpm)} BPM`;
   }
-  // canli baglanti gostergesi
-  const bd = $("baglanti");
-  if (hataSayisi) { bd.textContent = "⚠ Bağlantı sorunu, tekrar deneniyor"; bd.classList.add("sorun"); }
-  else if (sonKontrol) { bd.textContent = `● Canlı • son kontrol ${Math.round((Date.now() - sonKontrol) / 1000)} sn önce`; bd.classList.remove("sorun"); }
+  // tek sade canli durum noktasi
+  const n = $("canliNokta");
+  if (hataSayisi) { n.classList.add("sorun"); $("canliYazi").textContent = "Bağlantı yok"; }
+  else if (sonKontrol) { n.classList.remove("sorun"); $("canliYazi").textContent = "Canlı"; }
 }
 
 const svg = $("cizgi");
 function grafik() {
   const w = svg.clientWidth || 300, h = 84, p = 6;
   const k = aktifKisi || kisiler[kisiler.length - 1];
-  $("grafikBaslik").textContent = !k ? "Ölçümler" : aktifKisi ? `${kisiAdi(k)} – bu kişinin ölçümleri` : `Önceki kişi (${kisiAdi(k)})`;
+  $("grafikBaslik").textContent = !k ? "Ölçümler" : aktifKisi ? (k.kisi != null ? `${kisiAdi(k)} – ölçümler` : "Şu anki ölçüm") : "Son ölçüm";
   const v = k ? k.d.slice(-30) : [];
-  if (v.length < 1) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
+  $("grafikKutu").hidden = v.length < 2;          // tek noktayla bos grafik cizme
+  if (v.length < 2) { svg.innerHTML = ""; $("grafikAralik").textContent = ""; return; }
   const enK = Math.min(...v), enB = Math.max(...v);
-  $("grafikAralik").textContent = v.length > 1 ? `ort ${ort(v)} • ${Math.round(enK)}–${Math.round(enB)}` : `${Math.round(v[0])} BPM`;
+  $("grafikAralik").textContent = `ort ${ort(v)} • ${Math.round(enK)}–${Math.round(enB)}`;
   const alt = Math.min(enK - 5, CONFIG.dusuk), ust = Math.max(enB + 5, 90);
-  const x = i => v.length === 1 ? w / 2 : p + i * (w - 2 * p) / (v.length - 1);
+  const x = i => p + i * (w - 2 * p) / (v.length - 1);
   const y = b => h - p - (b - alt) * (h - 2 * p) / (ust - alt);
   const yol = v.map((b, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(b).toFixed(1)}`).join("");
   svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
-  svg.innerHTML = (v.length > 1 ?
+  svg.innerHTML =
     `<path d="${yol}L${x(v.length - 1)},${h}L${x(0)},${h}Z" fill="rgba(255,255,255,.14)"/>` +
-    `<path d="${yol}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` : "") +
+    `<path d="${yol}" fill="none" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>` +
     `<circle cx="${x(v.length - 1)}" cy="${y(v[v.length - 1])}" r="4.5" fill="#fff"/>`;
 }
 const izleyici = new ResizeObserver(grafik);
@@ -545,11 +558,9 @@ function kisiListesi() {
   }
 }
 
-// geri sayim cubugu her 250 ms; zaman yazilari her saniye
+// yenileme zamanlayicisi her 250 ms; yazilar her saniye
 function sayac() {
   const kalan = Math.max(0, sonrakiCekim - Date.now());
-  $("cubuk").style.transform = `scaleX(${Math.min(1, kalan / (CONFIG.yenilemeSn * 1000))})`;
-  $("sayacSn").textContent = Math.ceil(kalan / 1000) + " sn";
   if (kalan === 0 && sonrakiCekim) { sonrakiCekim = 0; guncelle(); }
   // bekci: herhangi bir sebeple dongu durduysa yeniden baslat
   else if (!sonrakiCekim && !cekiliyor && Date.now() - sonKontrol > (CONFIG.yenilemeSn + 10) * 1000) guncelle();
@@ -585,7 +596,7 @@ function eforGuncelle() {
   const kim = aktifKisi ? ` (${kisiAdi(aktifKisi)})` : "";
   const adim2 = $("adim2");
   if (!test) {
-    $("dinlenmeDeger").textContent = `Canlı: ${canli ?? "--"} BPM${canli ? kim : ""}`;
+    $("dinlenmeDeger").textContent = `Canlı: ${canli ?? "—"} BPM${canli ? kim : ""}`;
     $("dinlenmeKaydet").disabled = !canli;
     adim2.classList.add("pasif");
     $("eforDurum").textContent = "Önce 1. adımı tamamla";
