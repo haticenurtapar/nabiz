@@ -41,6 +41,7 @@ header{display:flex;align-items:center;gap:10px;padding:6px 0 4px}
 header h1{font-size:18px;font-weight:600;margin:0;flex:1;line-height:1.2}
 header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 .ikon-buton{width:44px;height:44px;background:var(--kart);display:grid;place-items:center;font-size:20px}
+.ikon-buton[hidden]{display:none}
 .demo{display:none;margin:6px 0 0;padding:8px 12px;border-radius:12px;background:rgba(0,0,0,.22);font-size:13px}
 .demo.acik{display:block}
 .kurulum{display:none;margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#fff;color:#1b1b1b;font-size:14px;align-items:center;gap:10px}
@@ -51,7 +52,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 <div class="uygulama">
 <header>
   <h1>Nabız Canlı<small>BLM3007 Grup-22 • IoT nabız izleme</small></h1>
-  <button class="ikon-buton" id="ayarAc" aria-label="Ayarlar">⚙</button>
+  <button class="ikon-buton" id="ayarAc" aria-label="Ayarlar" hidden>⚙</button>
 </header>
 <p class="demo" id="demoNot">Demo verisi gösteriliyor. Gerçek ölçümler için ⚙ Ayarlar'dan ThingSpeak kanal numarasını girin.</p>
 <div class="kurulum" id="kurulum"><p id="kurulumMetin"></p><button id="kurulumBtn" hidden>Yükle</button><button id="kurulumKapat" aria-label="Kapat">✕</button></div>
@@ -71,6 +72,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
 .deger{text-align:center;margin-top:6px}
 .bpm{font-size:clamp(64px,22vw,104px);font-weight:700;line-height:1;letter-spacing:-.02em}
 .bpm small{font-size:22px;font-weight:600;margin-left:6px;letter-spacing:0}
+.bpm-not{margin:6px 0 0;font-size:13px;color:var(--soluk)}
 .durum{display:inline-block;margin-top:10px;padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.18);font-weight:600;font-size:18px}
 .zaman{margin:8px 0 0;color:var(--soluk);font-size:14px}
 .sayac{margin-top:22px}
@@ -108,6 +110,7 @@ header h1 small{display:block;font-size:13px;font-weight:400;color:var(--soluk)}
   </div>
   <div class="deger">
     <div class="bpm" aria-live="polite"><span id="bpm">--</span><small>BPM</small></div>
+    <p class="bpm-not">Son gönderilen değer • 16 sn'de bir yenilenir</p>
     <span class="durum" id="durum">Bağlanıyor…</span>
     <span class="kisi-etiket" id="kisiEtiket" hidden></span>
     <p class="zaman" id="zaman">&nbsp;</p>
@@ -304,8 +307,10 @@ const yaz = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catc
 
 // ---- ayarlarin kaynagi: adres > bu telefon > CONFIG ----
 const adres = new URLSearchParams(location.search);
+const ayarModu = adres.get("ayar") === "1";
 let kanal = adres.get("kanal") || oku("nabiz.kanal", "") || CONFIG.kanal;
-let anahtar = adres.get("key") || oku("nabiz.key", "") || CONFIG.okumaAnahtari;
+try { localStorage.removeItem("nabiz.key"); } catch {}
+let anahtar = adres.get("key") || CONFIG.okumaAnahtari;
 let demo = !kanal;
 
 const RENK = { normal: "#0E7C66", yuksek: "#C62828", dusuk: "#1E5AA8", parmak: "#3A4250", bekle: "#3A4250" };
@@ -716,7 +721,8 @@ $("adresKopyala").addEventListener("click", async e => {
 });
 
 // ---------------------------------------------------------------- ayarlar
-function ayarAc() { $("kanalNo").value = demo ? "" : kanal; $("okumaKey").value = demo ? "" : anahtar; $("ayarHata").hidden = true; $("ayarPerde").classList.add("acik"); }
+function ayarAc() { if (!ayarModu) return; $("kanalNo").value = demo ? "" : kanal; $("okumaKey").value = demo ? "" : anahtar; $("ayarHata").hidden = true; $("ayarPerde").classList.add("acik"); }
+$("ayarAc").hidden = !ayarModu;
 $("ayarAc").addEventListener("click", ayarAc);
 $("ayarKapat").addEventListener("click", () => $("ayarPerde").classList.remove("acik"));
 $("ayarForm").addEventListener("submit", e => {
@@ -724,7 +730,7 @@ $("ayarForm").addEventListener("submit", e => {
   const k = $("kanalNo").value.trim(), a = $("okumaKey").value.trim();
   if (!/^\d+$/.test(k)) { $("ayarHata").textContent = "Channel ID yalnızca rakamlardan oluşur."; $("ayarHata").hidden = false; return; }
   kanal = k; anahtar = a; demo = false;
-  yaz("nabiz.kanal", k); yaz("nabiz.key", a);
+  yaz("nabiz.kanal", k);
   basla();
   $("ayarPerde").classList.remove("acik");
 });
